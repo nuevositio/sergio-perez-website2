@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CONVOCATORIAS, estadoDe, getConvocatoria } from "./convocatorias";
-import { PLANES, PREGUNTAS, formatoPesos, type Chequeo, type PlanId } from "./schema";
+import { PLANES, PREGUNTAS, formatoPesos, vistaPrevia, type Chequeo, type ChequeoVista, type PlanId } from "./schema";
+import { ChequeoBloqueado, ChequeoResumen } from "./chequeo-view";
 import { trackEvent } from "@/components/analytics";
 
 type Paso = 1 | 2 | 3 | 4;
@@ -16,8 +17,10 @@ type Guardado = {
   nombre: string;
   email: string;
   telefono: string;
-  resultado?: { code: string; token: string; chequeo: Chequeo };
+  resultado?: Resultado;
 };
+
+type Resultado = { code: string; token: string; vista: ChequeoVista };
 
 const vacio: Guardado = { convocatoria: "fcc", respuestas: {}, nombre: "", email: "", telefono: "" };
 
@@ -31,7 +34,13 @@ export function FondoListoApp() {
     try {
       const raw = localStorage.getItem(CLAVE);
       if (raw) {
-        const g = JSON.parse(raw) as Guardado;
+        const g = JSON.parse(raw) as Guardado & { resultado?: { chequeo?: Chequeo } };
+        // Borradores guardados antes del candado traían el chequeo entero: se reduce a la vista previa
+        if (g.resultado && !g.resultado.vista && g.resultado.chequeo) {
+          const { code, token, chequeo } = g.resultado as { code: string; token: string; chequeo: Chequeo };
+          g.resultado = { code, token, vista: vistaPrevia(chequeo) };
+        }
+        if (g.resultado && !g.resultado.vista) g.resultado = undefined;
         setD({ ...vacio, ...g });
         if (g.resultado) setPaso(3);
       }
@@ -249,7 +258,7 @@ function PasoEntrevista({
   d: Guardado;
   setD: React.Dispatch<React.SetStateAction<Guardado>>;
   onAtras: () => void;
-  onResultado: (r: { code: string; token: string; chequeo: Chequeo }) => void;
+  onResultado: (r: Resultado) => void;
 }) {
   const total = PREGUNTAS.length + 1; // + datos de contacto
   const [i, setI] = useState(0);
@@ -425,10 +434,8 @@ function PasoChequeo({
   onEditar: () => void;
   onReiniciar: () => void;
 }) {
-  const { chequeo, token, code } = d.resultado!;
+  const { vista, token, code } = d.resultado!;
   const c = getConvocatoria(d.convocatoria)!;
-  const total = useMemo(() => chequeo.criterios.reduce((a, k) => a + k.estimado, 0), [chequeo]);
-  const maximo = useMemo(() => chequeo.criterios.reduce((a, k) => a + k.maximo, 0), [chequeo]);
   const [pagando, setPagando] = useState<PlanId | null>(null);
   const [whatsapp, setWhatsapp] = useState("");
   const [error, setError] = useState("");
@@ -469,79 +476,9 @@ function PasoChequeo({
         <span className="rounded-md bg-zinc-100 px-2 py-1 font-mono text-xs text-zinc-600">{code}</span>
       </div>
 
-      <div className="grid items-center gap-4 sm:grid-cols-[auto_1fr]">
-        <p className="font-serif text-6xl tabular-nums text-zinc-900">
-          {total}
-          <span className="text-xl text-zinc-400"> / {maximo}</span>
-        </p>
-        <p className="text-zinc-600">{chequeo.resumen}</p>
-      </div>
+      <ChequeoResumen vista={vista} minimo={c.minimo} />
 
-      <div className="grid gap-3">
-        <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">Puntaje estimado según la grilla del jurado</p>
-        {chequeo.criterios.map((k) => {
-          const pct = k.maximo ? Math.round((k.estimado / k.maximo) * 100) : 0;
-          return (
-            <div key={k.nombre} className="grid gap-1">
-              <div className="flex justify-between gap-3 text-sm">
-                <span className="text-zinc-800">{k.nombre}</span>
-                <span className="tabular-nums text-zinc-500">
-                  {k.estimado} / {k.maximo}
-                </span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-zinc-100">
-                <div className={`h-full rounded-full ${pct < 65 ? "bg-amber-500" : "bg-zinc-900"}`} style={{ width: `${pct}%` }} />
-              </div>
-              <p className="text-sm text-zinc-500">{k.comentario}</p>
-            </div>
-          );
-        })}
-        {c.minimo ? <p className="text-sm font-semibold text-[#7a4a22]">Mínimo para ser seleccionable: {c.minimo}.</p> : null}
-      </div>
-
-      <div className="grid gap-2">
-        <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">¿Podés postular?</p>
-        <ul className="grid gap-2">
-          {chequeo.admisibilidad.map((a, j) => (
-            <li key={j} className="flex gap-3 text-sm text-zinc-700">
-              <span
-                aria-label={a.estado}
-                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  a.estado === "ok"
-                    ? "bg-emerald-50 text-emerald-700"
-                    : a.estado === "atencion"
-                      ? "bg-amber-50 text-amber-700"
-                      : "bg-red-50 text-red-700"
-                }`}
-              >
-                {a.estado === "ok" ? "✓" : a.estado === "atencion" ? "!" : "✕"}
-              </span>
-              {a.texto}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="grid gap-2">
-        <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">Tres cosas para reforzar</p>
-        {chequeo.refuerzos.map((r) => (
-          <div key={r.titulo} className="rounded-lg border border-zinc-200 p-3 text-sm">
-            <p className="font-semibold text-zinc-900">{r.titulo}</p>
-            <p className="text-zinc-600">{r.detalle}</p>
-          </div>
-        ))}
-      </div>
-
-      {chequeo.documentos.length ? (
-        <div className="grid gap-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">Documentos que te faltan</p>
-          <ul className="list-disc pl-5 text-sm text-zinc-700">
-            {chequeo.documentos.map((doc) => (
-              <li key={doc}>{doc}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <ChequeoBloqueado vista={vista} />
 
       <div className="grid gap-3">
         <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">Tu proyecto completo, escrito para estas bases</p>

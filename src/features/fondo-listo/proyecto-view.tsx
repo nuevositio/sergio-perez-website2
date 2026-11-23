@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DraftBody } from "@/features/arma-proyecto/draft-view";
-import { PLANES, formatoPesos, type PlanId } from "./schema";
+import { PLANES, formatoPesos, type Chequeo, type ChequeoVista, type PlanId } from "./schema";
+import { ChequeoBloqueado, ChequeoCompleto, ChequeoResumen } from "./chequeo-view";
 import { trackEvent } from "@/components/analytics";
 
 const WHATSAPP = "59895342022";
@@ -18,7 +19,9 @@ type Props = {
   paymentId: string | null;
   linkPago: string | null;
   monto: string | null;
-  chequeo: { total: number; maximo: number; minimo: string | null; texto: string } | null;
+  minimo: string | null;
+  vista: ChequeoVista | null;
+  chequeoCompleto: Chequeo | null;
 };
 
 export function ProyectoView(props: Props) {
@@ -110,17 +113,11 @@ ${cuerpo.current?.innerHTML ?? ""}
         <p className="font-mono text-xs text-zinc-500">{props.code}</p>
       </div>
 
-      {fase === "esperando" && props.chequeo && (
+      {fase === "esperando" && props.vista && (
         <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">Tu chequeo</p>
-            <p className="font-serif text-5xl tabular-nums text-zinc-900">
-              {props.chequeo.total}
-              <span className="text-2xl text-zinc-400"> / {props.chequeo.maximo}</span>
-            </p>
-            {props.chequeo.minimo ? <p className="text-sm text-zinc-500">Mínimo: {props.chequeo.minimo}.</p> : null}
-            <p className="text-zinc-600">{props.chequeo.texto}</p>
-          </div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">Tu chequeo</p>
+          <ChequeoResumen vista={props.vista} minimo={props.minimo} />
+          <ChequeoBloqueado vista={props.vista} />
           <div className="space-y-3 border-t border-zinc-100 pt-5">
             <h2 className="text-xl font-semibold text-zinc-900">Elegí tu plan</h2>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -142,7 +139,7 @@ ${cuerpo.current?.innerHTML ?? ""}
         </section>
       )}
 
-      {fase === "esperando" && !props.chequeo && (
+      {fase === "esperando" && !props.vista && (
         <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-6">
           {props.linkPago ? (
             <>
@@ -188,6 +185,19 @@ ${cuerpo.current?.innerHTML ?? ""}
             </a>
           </div>
         </section>
+      )}
+
+      {props.chequeoCompleto && (
+        <details className="group rounded-xl border border-zinc-200 bg-white p-6" open={fase === "esperando"}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+            <span className="text-xl font-semibold text-zinc-900">Tu chequeo completo</span>
+            <span className="text-sm text-zinc-500 group-open:hidden">Ver</span>
+            <span className="hidden text-sm text-zinc-500 group-open:inline">Ocultar</span>
+          </summary>
+          <div className="mt-5">
+            <ChequeoCompleto chequeo={props.chequeoCompleto} minimo={props.minimo} />
+          </div>
+        </details>
       )}
 
       {fase === "error" && (

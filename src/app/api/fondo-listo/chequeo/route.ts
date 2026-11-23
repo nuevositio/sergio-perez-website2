@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { BASES } from "@/features/fondo-listo/bases";
 import { getConvocatoria } from "@/features/fondo-listo/convocatorias";
 import { PROMPT_CHEQUEO } from "@/features/fondo-listo/prompts";
-import { chequeoSchema, describirRespuestas, solicitudSchema } from "@/features/fondo-listo/schema";
+import { chequeoSchema, describirRespuestas, solicitudSchema, vistaPrevia } from "@/features/fondo-listo/schema";
 import { hashIp, ipDe, MODELO, nuevoCodigo, nuevoToken } from "@/features/fondo-listo/server";
 
 export const runtime = "nodejs";
@@ -109,5 +109,6 @@ export async function POST(request: NextRequest) {
     return error("No pudimos guardar tu chequeo. Probá de nuevo en un rato.", 503);
   }
 
-  return NextResponse.json({ code, token, chequeo });
+  // Al navegador va solo la vista previa: el chequeo completo se ve después del pago
+  return NextResponse.json({ code, token, vista: vistaPrevia(chequeo) });
 }

@@ -105,6 +105,34 @@ export const chequeoSchema = z.object({
 
 export type Chequeo = z.infer<typeof chequeoSchema>;
 
+/**
+ * Lo que se muestra del chequeo antes del pago: el puntaje total y el primer párrafo.
+ * Del resto solo viajan las cantidades, para nombrar lo que se desbloquea.
+ */
+export type ChequeoVista = {
+  resumen: string;
+  total: number;
+  maximo: number;
+  ocultos: { criterios: number; admisibilidad: number; refuerzos: number; documentos: number };
+};
+
+export function vistaPrevia(ch: Chequeo): ChequeoVista {
+  return {
+    resumen: ch.resumen,
+    total: ch.criterios.reduce((a, k) => a + k.estimado, 0),
+    maximo: ch.criterios.reduce((a, k) => a + k.maximo, 0),
+    ocultos: {
+      criterios: ch.criterios.length,
+      admisibilidad: ch.admisibilidad.length,
+      refuerzos: ch.refuerzos.length,
+      documentos: ch.documentos.length,
+    },
+  };
+}
+
+/** Estados en los que la persona ya pagó y puede ver todo. */
+export const ESTADOS_PAGOS = ["pagado", "generando", "generado"];
+
 // ─── Planes ────────────────────────────────────────────────────────────────
 
 // Links de pago de Mercado Pago (monto fijo). Si un plan no tiene link, el pedido se cierra por WhatsApp.
@@ -119,6 +147,7 @@ export const PLANES = {
     precio: 1490,
     incluye: [
       "El proyecto completo, campo por campo, según el formulario de la convocatoria",
+      "El chequeo completo: puntaje por criterio, requisitos y qué reforzar",
       "Presupuesto en pesos por rubro, dentro del tope",
       "Cronograma, indicadores y plan de difusión",
       "Modelos de carta de aval y de cesión de derechos",

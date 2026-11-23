@@ -70,9 +70,6 @@ export async function correoChequeo(s: FondoListoSolicitud, chequeo: Chequeo) {
   const maximo = chequeo.criterios.reduce((a, k) => a + k.maximo, 0);
   const link = `${SITE_URL}/arma-tu-proyecto/p/${s.token}`;
   const nombre = s.nombre.split(" ")[0];
-  const refuerzos = chequeo.refuerzos
-    .map((r) => `<li style="margin-bottom:6px"><strong>${esc(r.titulo)}.</strong> ${esc(r.detalle)}</li>`)
-    .join("");
 
   await enviar(
     s.email,
@@ -83,7 +80,9 @@ export async function correoChequeo(s: FondoListoSolicitud, chequeo: Chequeo) {
         `<p style="font-family:Georgia,serif;font-size:40px;margin:8px 0 4px">${total}<span style="font-size:20px;color:#9b9ba1"> / ${maximo}</span></p>` +
         (conv?.minimo ? p(`Mínimo: ${esc(conv.minimo)}.`) : "") +
         p(esc(chequeo.resumen)) +
-        (refuerzos ? `<p style="font-size:15px;font-weight:600;margin:18px 0 8px">Qué reforzar</p><ul style="font-size:14.5px;line-height:1.55;color:#3a3a3a;padding-left:18px;margin:0">${refuerzos}</ul>` : "") +
+        p(
+          `<span style="color:#5a5a5a">El puntaje de cada criterio, los requisitos de las bases y las cosas que más puntos te pueden sumar se desbloquean con cualquiera de los dos planes.</span>`,
+        ) +
         p(
           `<br>Con <strong>Fondo Listo</strong> te entregamos el proyecto escrito para las bases, campo por campo y con el presupuesto en pesos: ${formatoPesos(PLANES.listo.precio)}, o ${formatoPesos(PLANES.revision.precio)} con mi revisión y una reunión por Zoom.`,
         ) +
