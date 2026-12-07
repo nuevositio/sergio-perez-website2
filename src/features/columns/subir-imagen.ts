@@ -4,6 +4,7 @@ import { upload } from "@vercel/blob/client";
 
 const LADO_MAXIMO = 2000;
 const CALIDAD = 0.85;
+const LIMITE_MS = 90_000;
 
 /**
  * Achica la foto en el navegador (lado mayor de 2000 px, WebP) y la sube directo a
@@ -27,17 +28,30 @@ export async function subirImagen(archivo: File, carpeta = "columnas"): Promise<
       .toLowerCase()
       .slice(0, 60) || "imagen";
 
+  // Si el almacenamiento rechaza la foto, la librería reintenta en silencio durante
+  // varios minutos. Cortamos antes y avisamos.
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), LIMITE_MS);
   try {
     const blob = await upload(`${carpeta}/${base}.${extension}`, final, {
       access: "public",
       handleUploadUrl: "/api/admin/imagenes",
       contentType: final.type,
+      abortSignal: corte.signal,
     });
     return blob.url;
   } catch (e) {
+    if (corte.signal.aborted) {
+      throw new Error(
+        `"${archivo.name}" no terminó de subir en ${LIMITE_MS / 1000} segundos. ` +
+          "Revisá la conexión y probá de nuevo; si vuelve a pasar, el almacenamiento de imágenes de Vercel está rechazando la subida.",
+      );
+    }
     const detalle = e instanceof Error ? e.message : String(e);
     if (/No autorizado/i.test(detalle)) throw new Error("La sesión venció: volvé a entrar al panel y probá de nuevo.");
     throw new Error(`No se pudo subir "${archivo.name}". Detalle: ${detalle}`);
+  } finally {
+    clearTimeout(reloj);
   }
 }
 
