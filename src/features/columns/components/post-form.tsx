@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 import type { Category, Post } from "@prisma/client";
 import { buildSlug } from "@/lib/slug";
 import { Input } from "@/components/ui/input";
@@ -193,7 +194,7 @@ export function PostForm({ categories, submitLabel, action, post }: PostFormProp
           value={content}
           onChange={(e) => cambiarContenido(e.target.value)}
           rows={16}
-          required
+          required={!vistaPrevia}
           hidden={vistaPrevia}
           className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none ring-zinc-400 focus:ring-2"
         />
@@ -279,25 +280,16 @@ export function PostForm({ categories, submitLabel, action, post }: PostFormProp
         </p>
       </div>
 
-      <div className="flex items-center gap-3 border-t border-zinc-100 pt-5">
-        <button
-          type="submit"
-          name="status"
-          value="published"
-          disabled={subiendo !== ""}
-          className="rounded-lg bg-zinc-900 px-5 py-2 text-sm font-semibold text-white hover:bg-zinc-700"
-        >
+      <div className="flex flex-wrap items-center gap-3 border-t border-zinc-100 pt-5">
+        <BotonGuardar valor="published" principal>
           Publicar
-        </button>
-        <button
-          type="submit"
-          name="status"
-          value="draft"
-          disabled={subiendo !== ""}
-          className="rounded-lg border border-zinc-300 px-5 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-50"
-        >
-          Guardar borrador
-        </button>
+        </BotonGuardar>
+        <BotonGuardar valor="draft">Guardar borrador</BotonGuardar>
+        {subiendo ? (
+          <span className="text-xs text-amber-700">
+            Hay una imagen subiendo: si guardás ahora, la columna se guarda sin esa imagen.
+          </span>
+        ) : null}
         {post?.status && (
           <span className="ml-auto text-xs text-zinc-400">
             Estado actual: <span className="font-medium">{post.status === "published" ? "Publicado" : "Borrador"}</span>
@@ -305,5 +297,25 @@ export function PostForm({ categories, submitLabel, action, post }: PostFormProp
         )}
       </div>
     </form>
+  );
+}
+
+function BotonGuardar({ valor, principal, children }: { valor: "published" | "draft"; principal?: boolean; children: React.ReactNode }) {
+  const { pending, data } = useFormStatus();
+  const esEste = pending && data?.get("status") === valor;
+  return (
+    <button
+      type="submit"
+      name="status"
+      value={valor}
+      disabled={pending}
+      className={
+        principal
+          ? "rounded-lg bg-zinc-900 px-5 py-2 text-sm font-semibold text-white hover:bg-zinc-700 disabled:opacity-60"
+          : "rounded-lg border border-zinc-300 px-5 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60"
+      }
+    >
+      {esEste ? "Guardando…" : children}
+    </button>
   );
 }
