@@ -2,6 +2,10 @@
 
 Sitio oficial de Sergio Pérez, gestor cultural, comunicador y desarrollador web en Uruguay.
 
+## Reconocimientos
+
+- Premio Manuel Oribe a la Cultura 2026, categoría Gestión Cultural, otorgado por la Comisión de Cultura del Partido Nacional (4 de diciembre de 2026, Museo de Arte Contemporáneo Atchugarry, Maldonado), por el impulso de proyectos artísticos en comunidades rurales y localidades del interior del Uruguay.
+
 ## Servicios principales
 
 - Diseño web en Uruguay para empresas, profesionales, instituciones, artistas, emprendimientos y proyectos culturales.

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPublishedPosts } from "@/features/columns/queries";
+import { primeraImagen } from "@/features/columns/contenido";
 import { PersonJsonLd, WebSiteJsonLd } from "@/components/seo/json-ld";
 import TypewriterText from "@/components/typewriter-text";
 
@@ -108,8 +109,17 @@ export default async function HomePage() {
               <Link
                 key={post.id}
                 href={`/columnas/${post.slug}`}
-                className="group rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-400 hover:shadow-sm"
+                className="group overflow-hidden rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-400 hover:shadow-sm"
               >
+                {post.featuredImage ?? primeraImagen(post.content) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={(post.featuredImage ?? primeraImagen(post.content))!}
+                    alt=""
+                    loading="lazy"
+                    className="-mx-5 -mt-5 mb-4 aspect-[16/10] w-[calc(100%+2.5rem)] max-w-none object-cover"
+                  />
+                ) : null}
                 <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
                   {post.category.name}
                 </p>

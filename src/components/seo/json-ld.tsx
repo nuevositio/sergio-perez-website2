@@ -44,6 +44,9 @@ export function PersonJsonLd() {
       "Periodismo Cultural",
       "Fondos Concursables Uruguay",
     ],
+    award: [
+      "Premio Manuel Oribe a la Cultura 2026, categoría Gestión Cultural (Comisión de Cultura del Partido Nacional)",
+    ],
   };
 
   return <JsonLdScript schema={schema} />;

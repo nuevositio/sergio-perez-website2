@@ -243,6 +243,29 @@ export default function SobreMiPage() {
         </div>
       </section>
 
+      <section className="grid overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm md:grid-cols-[0.8fr_1.2fr]">
+        <div className="relative aspect-[4/3] md:aspect-auto">
+          <Image
+            src="/images/premio-manuel-oribe-2026.jpg"
+            alt="Trofeo del Premio Manuel Oribe 2026, categoría Gestión Cultural, a nombre de Sergio Andrés Pérez Neme"
+            fill
+            sizes="(min-width: 768px) 40vw, 100vw"
+            className="object-cover object-[center_88%]"
+          />
+        </div>
+        <div className="flex flex-col justify-center gap-4 p-6 md:p-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">Reconocimiento · 2026</p>
+          <h2 className="text-2xl font-semibold leading-snug text-zinc-900 md:text-3xl">
+            Premio Manuel Oribe a la Cultura, categoría Gestión Cultural
+          </h2>
+          <p className="text-base leading-relaxed text-zinc-600">
+            Otorgado por la Comisión de Cultura del Partido Nacional por el impulso de proyectos artísticos en
+            comunidades rurales y localidades del interior del Uruguay. Lo recibí el 4 de diciembre de 2026 en el
+            Museo de Arte Contemporáneo Atchugarry (MACA), en Manantiales, Maldonado.
+          </p>
+        </div>
+      </section>
+
       <section className="grid gap-5 md:grid-cols-3">
         {strengths.map((item) => (
           <article key={item.title} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">

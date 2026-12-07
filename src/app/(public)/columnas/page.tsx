@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPublishedPosts } from "@/features/columns/queries";
+import { primeraImagen } from "@/features/columns/contenido";
 
 export const revalidate = 3600; // Revalida cada hora
 
@@ -40,6 +41,17 @@ export default async function ColumnasPage() {
               key={post.id}
               className="group flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-6 transition hover:border-zinc-300 hover:shadow-sm md:flex-row md:gap-6"
             >
+              {post.featuredImage ?? primeraImagen(post.content) ? (
+                <Link href={`/columnas/${post.slug}`} className="shrink-0" tabIndex={-1} aria-hidden>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={(post.featuredImage ?? primeraImagen(post.content))!}
+                    alt=""
+                    loading="lazy"
+                    className="aspect-[4/3] w-full rounded-lg border border-zinc-200 object-cover md:w-44"
+                  />
+                </Link>
+              ) : null}
               <div className="flex-1 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
                   {post.category.name}

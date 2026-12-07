@@ -1,6 +1,5 @@
 "use server";
 
-import { put } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -29,55 +28,20 @@ async function requireAdminSession() {
   }
 }
 
-async function uploadFeaturedImage(file: File | null | undefined): Promise<string | null> {
-  if (!file || file.size === 0) return null;
-
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!token) {
-    console.warn(
-      "[upload] BLOB_READ_WRITE_TOKEN no está configurado — la imagen no se subirá. " +
-        "Configura esta variable en las variables de entorno de Vercel."
-    );
-    return null;
-  }
-
-  const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-  const baseName = file.name
-    .replace(new RegExp(`\\.${extension}$`, "i"), "")
-    .replace(/[^a-z0-9]/gi, "-")
-    .toLowerCase();
-
+/**
+ * La imagen destacada llega como dirección: el navegador ya la subió a Vercel Blob.
+ * Solo se aceptan direcciones del almacenamiento de Blob.
+ */
+function featuredImageDe(formData: FormData): string | null {
+  const url = String(formData.get("featuredImage") || "").trim();
+  if (!url) return null;
   try {
-    // Intentar convertir a WebP con sharp (import dinámico — compatible con Vercel Linux)
-    const sharp = (await import("sharp")).default;
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const webpBuffer = await sharp(buffer).webp({ quality: 82 }).toBuffer();
-    const filenameWebp = `columnas/${Date.now()}-${baseName}.webp`;
-    const blob = await put(filenameWebp, webpBuffer, {
-      access: "public",
-      contentType: "image/webp",
-      token,
-    });
-    return blob.url;
-  } catch (sharpError) {
-    // Si sharp falla (ej. binario incompatible), subir el archivo original sin conversión
-    console.warn("[upload] WebP conversion failed, uploading original file:", sharpError);
-    try {
-      const fallbackFilename = `columnas/${Date.now()}-${baseName}.${extension}`;
-      const blob = await put(fallbackFilename, file, {
-        access: "public",
-        contentType: file.type || "image/jpeg",
-        token,
-      });
-      return blob.url;
-    } catch (uploadError) {
-      const detail = uploadError instanceof Error ? uploadError.message : String(uploadError);
-      console.error("[upload] Error al subir imagen a Vercel Blob:", detail);
-      throw new Error(
-        `No se pudo subir la imagen destacada. Detalle técnico: ${detail}`
-      );
-    }
+    const u = new URL(url);
+    if (u.protocol === "https:" && u.hostname.endsWith(".public.blob.vercel-storage.com")) return url;
+  } catch {
+    /* dirección inválida */
   }
+  throw new Error("La imagen destacada no es válida. Volvé a subirla.");
 }
 
 function normalizePostData(formData: FormData) {
@@ -112,11 +76,7 @@ export async function createPostAction(formData: FormData) {
     throw new Error("Ya existe una columna con ese slug.");
   }
 
-  const featuredImageFile = formData.get("featuredImageFile");
-  const featuredImage =
-    featuredImageFile instanceof File
-      ? await uploadFeaturedImage(featuredImageFile)
-      : null;
+  const featuredImage = featuredImageDe(formData);
 
   const authorId = await getDefaultAuthorId();
 
@@ -155,11 +115,7 @@ export async function updatePostAction(postId: string, formData: FormData) {
     throw new Error("Ya existe otra columna con ese slug.");
   }
 
-  const featuredImageFile = formData.get("featuredImageFile");
-  const featuredImage =
-    featuredImageFile instanceof File && featuredImageFile.size > 0
-      ? await uploadFeaturedImage(featuredImageFile)
-      : current.featuredImage;
+  const featuredImage = featuredImageDe(formData);
 
   try {
     await prisma.post.update({

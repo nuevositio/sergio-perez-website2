@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Category, Post } from "@prisma/client";
 import { buildSlug } from "@/lib/slug";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ContenidoColumna, textoPlano } from "@/features/columns/contenido";
+import { subirImagen } from "@/features/columns/subir-imagen";
 
 type PostFormProps = {
   categories: Category[];
@@ -36,10 +38,66 @@ export function PostForm({ categories, submitLabel, action, post }: PostFormProp
   const [seoDescription, setSeoDescription] = useState(post?.seoDescription ?? "");
   const [seoDescriptionEdited, setSeoDescriptionEdited] = useState(Boolean(post?.seoDescription));
 
+  const [featuredImage, setFeaturedImage] = useState(post?.featuredImage ?? "");
+  const [subiendo, setSubiendo] = useState<"" | "destacada" | "contenido">("");
+  const [errorImagen, setErrorImagen] = useState("");
+  const [vistaPrevia, setVistaPrevia] = useState(false);
+  const contenidoRef = useRef<HTMLTextAreaElement>(null);
+
+  function cambiarContenido(valor: string) {
+    setContent(valor);
+    if (!seoDescriptionEdited) {
+      const plain = textoPlano(valor);
+      setSeoDescription(plain.slice(0, 155) + (plain.length > 155 ? "…" : ""));
+    }
+  }
+
+  async function subirDestacada(archivo: File | undefined) {
+    if (!archivo) return;
+    setErrorImagen("");
+    setSubiendo("destacada");
+    try {
+      setFeaturedImage(await subirImagen(archivo));
+    } catch (e) {
+      setErrorImagen(e instanceof Error ? e.message : "No se pudo subir la imagen.");
+    } finally {
+      setSubiendo("");
+    }
+  }
+
+  async function insertarImagenes(archivos: FileList | null) {
+    if (!archivos?.length) return;
+    setErrorImagen("");
+    setSubiendo("contenido");
+    // Se guarda la posición del cursor antes de subir
+    const area = contenidoRef.current;
+    const inicio = area?.selectionStart ?? content.length;
+    const fin = area?.selectionEnd ?? content.length;
+    try {
+      const urls: string[] = [];
+      for (const archivo of Array.from(archivos)) urls.push(await subirImagen(archivo));
+      const bloque = urls.map((u) => `![](${u})`).join("\n");
+      const antes = content.slice(0, inicio).replace(/\s+$/, "");
+      const despues = content.slice(fin).replace(/^\s+/, "");
+      const nuevo = `${antes}${antes ? "\n\n" : ""}${bloque}${despues ? "\n\n" : ""}${despues}`;
+      cambiarContenido(nuevo);
+      setVistaPrevia(false);
+      requestAnimationFrame(() => {
+        const pos = (antes ? antes.length + 2 : 0) + 2; // dentro de los corchetes del primer pie de foto
+        contenidoRef.current?.focus();
+        contenidoRef.current?.setSelectionRange(pos, pos);
+      });
+    } catch (e) {
+      setErrorImagen(e instanceof Error ? e.message : "No se pudo subir la imagen.");
+    } finally {
+      setSubiendo("");
+    }
+  }
+
   const suggestedSlug = useMemo(() => buildSlug(title), [title]);
   const suggestedSeoTitle = useMemo(() => title.trim().slice(0, 60), [title]);
   const suggestedSeoDescription = useMemo(() => {
-    const plain = content.replace(/\n+/g, " ").trim();
+    const plain = textoPlano(content);
     return plain.slice(0, 155) + (plain.length > 155 ? "…" : "");
   }, [content]);
 
@@ -101,28 +159,91 @@ export function PostForm({ categories, submitLabel, action, post }: PostFormProp
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium text-zinc-700">Contenido</label>
-        <Textarea
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="contenido" className="block text-sm font-medium text-zinc-700">Contenido</label>
+          <div className="flex gap-2">
+            <label
+              className={`cursor-pointer rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-zinc-900 ${subiendo ? "pointer-events-none opacity-50" : ""}`}
+            >
+              {subiendo === "contenido" ? "Subiendo…" : "Insertar imagen"}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  void insertarImagenes(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setVistaPrevia((v) => !v)}
+              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-zinc-900"
+            >
+              {vistaPrevia ? "Volver a editar" : "Vista previa"}
+            </button>
+          </div>
+        </div>
+        <textarea
+          id="contenido"
+          ref={contenidoRef}
           name="content"
           value={content}
-          onChange={(e) => {
-            setContent(e.target.value);
-            if (!seoDescriptionEdited) {
-              const plain = e.target.value.replace(/\n+/g, " ").trim();
-              setSeoDescription(plain.slice(0, 155) + (plain.length > 155 ? "…" : ""));
-            }
-          }}
-          rows={14}
+          onChange={(e) => cambiarContenido(e.target.value)}
+          rows={16}
           required
+          hidden={vistaPrevia}
+          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none ring-zinc-400 focus:ring-2"
         />
+        {vistaPrevia ? (
+          <div className="rounded-lg border border-zinc-200 bg-[#f8f7f4] px-5 py-2">
+            <ContenidoColumna contenido={content} titulo={title} />
+          </div>
+        ) : (
+          <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+            Separá los párrafos con una línea en blanco. Cada imagen queda en su línea como{" "}
+            <code className="rounded bg-zinc-100 px-1">![pie de foto](dirección)</code>: lo que escribas entre los
+            corchetes aparece debajo de la foto. Dos o más imágenes seguidas forman una galería. Para un intertítulo,
+            empezá la línea con <code className="rounded bg-zinc-100 px-1">## </code>.
+          </p>
+        )}
       </div>
 
       <div>
         <label className="mb-1 block text-sm font-medium text-zinc-700">Imagen destacada</label>
-        <Input name="featuredImageFile" type="file" accept="image/*" />
-        {post?.featuredImage ? (
-          <p className="mt-1 text-xs text-zinc-500">Imagen actual cargada.</p>
-        ) : null}
+        <input type="hidden" name="featuredImage" value={featuredImage} />
+        {featuredImage ? (
+          <div className="flex flex-wrap items-end gap-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={featuredImage} alt="" className="h-40 w-auto max-w-full rounded-lg border border-zinc-200 object-cover" />
+            <div className="flex gap-2">
+              <label
+                className={`cursor-pointer rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-zinc-900 ${subiendo ? "pointer-events-none opacity-50" : ""}`}
+              >
+                {subiendo === "destacada" ? "Subiendo…" : "Cambiar"}
+                <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void subirDestacada(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              <button
+                type="button"
+                onClick={() => setFeaturedImage("")}
+                className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-red-600 hover:text-red-700"
+              >
+                Quitar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <label
+            className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-zinc-300 px-4 py-8 text-center text-sm text-zinc-500 hover:border-zinc-900 hover:text-zinc-800 ${subiendo ? "pointer-events-none opacity-50" : ""}`}
+          >
+            <span className="font-semibold">{subiendo === "destacada" ? "Subiendo…" : "Elegir imagen destacada"}</span>
+            <span className="text-xs">JPG, PNG o WebP. Se achica sola antes de subir.</span>
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void subirDestacada(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+        )}
+        {errorImagen ? <p className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">{errorImagen}</p> : null}
       </div>
 
       <div>
@@ -163,6 +284,7 @@ export function PostForm({ categories, submitLabel, action, post }: PostFormProp
           type="submit"
           name="status"
           value="published"
+          disabled={subiendo !== ""}
           className="rounded-lg bg-zinc-900 px-5 py-2 text-sm font-semibold text-white hover:bg-zinc-700"
         >
           Publicar
@@ -171,6 +293,7 @@ export function PostForm({ categories, submitLabel, action, post }: PostFormProp
           type="submit"
           name="status"
           value="draft"
+          disabled={subiendo !== ""}
           className="rounded-lg border border-zinc-300 px-5 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-50"
         >
           Guardar borrador

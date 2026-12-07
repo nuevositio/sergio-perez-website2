@@ -1,3 +1,4 @@
+import { ContenidoColumna, primeraImagen } from "@/features/columns/contenido";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,9 +23,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const title = post.seoTitle || `${post.title} | Sergio Pérez`;
   const description = post.seoDescription || post.excerpt || post.title;
   const canonicalUrl = `${BASE}/columnas/${slug}`;
-  const ogImage = post.featuredImage
-    ? [{ url: post.featuredImage, width: 1200, height: 630, alt: post.title }]
-    : [{ url: `${BASE}/og-default.jpg`, width: 1200, height: 630, alt: post.title }];
+  const imagenCompartir = post.featuredImage ?? primeraImagen(post.content ?? "");
+  const ogImage = imagenCompartir
+    ? [{ url: imagenCompartir, alt: post.title }]
+    : [{ url: `${BASE}/logoSP.png`, width: 2172, height: 724, alt: post.title }];
 
   return {
     title,
@@ -69,7 +71,7 @@ export default async function ColumnaDetallePage({ params }: Params) {
         updatedAt={post.updatedAt}
         authorName={post.author?.name ?? "Sergio Pérez"}
         category={post.category.name}
-        featuredImage={post.featuredImage}
+        featuredImage={post.featuredImage ?? primeraImagen(post.content ?? "")}
       />
       <BreadcrumbJsonLd
         items={[
@@ -115,22 +117,11 @@ export default async function ColumnaDetallePage({ params }: Params) {
         <img
           src={post.featuredImage}
           alt={post.title}
-          className="my-8 w-full rounded-xl border border-zinc-200 object-cover grayscale"
+          className="mx-auto my-8 max-h-[80vh] w-auto max-w-full rounded-xl border border-zinc-200"
         />
       ) : null}
 
-      <div className="prose prose-zinc prose-lg mt-8 max-w-none">
-        {((post.content ?? "") as string).split("\n\n").map((paragraph, i) => (
-          <p key={i}>
-            {paragraph.split("\n").map((line, j, arr) => (
-              <span key={j}>
-                {line}
-                {j < arr.length - 1 && <br />}
-              </span>
-            ))}
-          </p>
-        ))}
-      </div>
+      <ContenidoColumna contenido={(post.content ?? "") as string} titulo={post.title} />
 
       <footer className="mt-12 space-y-6 border-t border-zinc-200 pt-8">
         <ShareButtons
